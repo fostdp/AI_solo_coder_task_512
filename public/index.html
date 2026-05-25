@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>声波干涉图案生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            grid-column: 1 / -1;
+            font-size: 2rem;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .control-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-height: calc(100vh - 100px);
+            overflow-y: auto;
+        }
+
+        .control-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .control-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        .section {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+
+        .section h3 {
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            color: #00d4ff;
+        }
+
+        .source-controls {
+            background: rgba(0, 212, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(0, 212, 255, 0.2);
+        }
+
+        .source-controls h4 {
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+            color: #7b2ff7;
+        }
+
+        .control-group {
+            margin-bottom: 12px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.2);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 212, 255, 0.5);
+        }
+
+        .control-group input[type="number"] {
+            width: 100%;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 0.9rem;
+            outline: none;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .control-group input[type="checkbox"] {
+            margin-right: 8px;
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .value-display {
+            display: inline-block;
+            float: right;
+            font-size: 0.8rem;
+            color: #00d4ff;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .preset-list {
+            max-height: 150px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .preset-item {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .preset-item:hover {
+            background: rgba(0, 212, 255, 0.2);
+        }
+
+        .preset-item .delete-btn {
+            background: #ff4757;
+            border: none;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+
+        .canvas-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            border-radius: 10px;
+            background: #000;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .status-bar {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 10px;
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: #1a1a2e;
+            padding: 30px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            min-width: 300px;
+        }
+
+        .modal-content h3 {
+            margin-bottom: 20px;
+            color: #00d4ff;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border-radius: 6px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔊 声波干涉图案生成器</h1>
+
+        <div class="control-panel">
+            <div class="section">
+                <h3>⚙️ 全局设置</h3>
+                <div class="control-group">
+                    <label>显示声源位置</label>
+                    <input type="checkbox" id="showSources" checked>
+                </div>
+                <div class="control-group">
+                    <label>模拟多普勒效应</label>
+                    <input type="checkbox" id="enableDoppler">
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>🎵 声源 1</h3>
+                <div class="source-controls">
+                    <div class="control-group">
+                        <label>频率 (Hz)<span class="value-display" id="freq1Val">440</span></label>
+                        <input type="range" id="frequency1" min="20" max="2000" value="440">
+                    </div>
+                    <div class="control-group">
+                        <label>振幅<span class="value-display" id="amp1Val">1.0</span></label>
+                        <input type="range" id="amplitude1" min="0.1" max="2" value="1" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label>相位 (弧度)<span class="value-display" id="phase1Val">0.0</span></label>
+                        <input type="range" id="phase1" min="0" max="6.28" value="0" step="0.01">
+                    </div>
+                    <div class="control-group">
+                        <label>X 位置 (%)<span class="value-display" id="x1Val">30</span></label>
+                        <input type="range" id="x1" min="0" max="100" value="30">
+                    </div>
+                    <div class="control-group">
+                        <label>Y 位置 (%)<span class="value-display" id="y1Val">50</span></label>
+                        <input type="range" id="y1" min="0" max="100" value="50">
+                    </div>
+                    <div class="control-group">
+                        <label>移动速度 X<span class="value-display" id="vx1Val">0</span></label>
+                        <input type="range" id="vx1" min="-5" max="5" value="0" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label>移动速度 Y<span class="value-display" id="vy1Val">0</span></label>
+                        <input type="range" id="vy1" min="-5" max="5" value="0" step="0.1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>🎵 声源 2</h3>
+                <div class="source-controls">
+                    <div class="control-group">
+                        <label>频率 (Hz)<span class="value-display" id="freq2Val">440</span></label>
+                        <input type="range" id="frequency2" min="20" max="2000" value="440">
+                    </div>
+                    <div class="control-group">
+                        <label>振幅<span class="value-display" id="amp2Val">1.0</span></label>
+                        <input type="range" id="amplitude2" min="0.1" max="2" value="1" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label>相位 (弧度)<span class="value-display" id="phase2Val">0.0</span></label>
+                        <input type="range" id="phase2" min="0" max="6.28" value="0" step="0.01">
+                    </div>
+                    <div class="control-group">
+                        <label>X 位置 (%)<span class="value-display" id="x2Val">70</span></label>
+                        <input type="range" id="x2" min="0" max="100" value="70">
+                    </div>
+                    <div class="control-group">
+                        <label>Y 位置 (%)<span class="value-display" id="y2Val">50</span></label>
+                        <input type="range" id="y2" min="0" max="100" value="50">
+                    </div>
+                    <div class="control-group">
+                        <label>移动速度 X<span class="value-display" id="vx2Val">0</span></label>
+                        <input type="range" id="vx2" min="-5" max="5" value="0" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label>移动速度 Y<span class="value-display" id="vy2Val">0</span></label>
+                        <input type="range" id="vy2" min="-5" max="5" value="0" step="0.1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>➕ 多声源</h3>
+                <button class="btn btn-secondary" id="addSource">添加声源</button>
+                <div id="extraSources"></div>
+            </div>
+
+            <div class="section">
+                <h3>🌊 3D水域可视化</h3>
+                <div class="control-group">
+                    <label>启用3D模式</label>
+                    <input type="checkbox" id="enable3D">
+                </div>
+                <div class="control-group">
+                    <label>观察角度 (°)<span class="value-display" id="viewAngleVal">30</span></label>
+                    <input type="range" id="viewAngle" min="10" max="80" value="30">
+                </div>
+                <div class="control-group">
+                    <label>波高系数<span class="value-display" id="waveHeightVal">20</span></label>
+                    <input type="range" id="waveHeight" min="5" max="50" value="20">
+                </div>
+                <div class="control-group">
+                    <label>光照强度<span class="value-display" id="lightIntensityVal">1.0</span></label>
+                    <input type="range" id="lightIntensity" min="0.1" max="2" value="1" step="0.1">
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>🔊 声音可听化</h3>
+                <div class="control-group">
+                    <label>启用声音</label>
+                    <input type="checkbox" id="enableAudio">
+                </div>
+                <div class="control-group">
+                    <label>主音量<span class="value-display" id="masterVolumeVal">0.5</span></label>
+                    <input type="range" id="masterVolume" min="0" max="1" value="0.5" step="0.01">
+                </div>
+                <div class="control-group">
+                    <label>监听位置 X (%)<span class="value-display" id="listenXVal">50</span></label>
+                    <input type="range" id="listenX" min="0" max="100" value="50">
+                </div>
+                <div class="control-group">
+                    <label>监听位置 Y (%)<span class="value-display" id="listenYVal">50</span></label>
+                    <input type="range" id="listenY" min="0" max="100" value="50">
+                </div>
+                <button class="btn btn-secondary" id="playPauseAudio">播放/暂停</button>
+            </div>
+
+            <div class="section">
+                <h3>📚 教育解说图层</h3>
+                <div class="control-group">
+                    <label>显示波节波腹</label>
+                    <input type="checkbox" id="showAnnotations" checked>
+                </div>
+                <div class="control-group">
+                    <label>标注密度<span class="value-display" id="annotationDensityVal">5</span></label>
+                    <input type="range" id="annotationDensity" min="3" max="10" value="5">
+                </div>
+                <div class="control-group">
+                    <label>显示构造/ destructive干涉</label>
+                    <input type="checkbox" id="showInterferenceType" checked>
+                </div>
+                <button class="btn btn-secondary" id="showLegend">显示图例</button>
+            </div>
+
+            <div class="section">
+                <h3>💾 预设管理</h3>
+                <button class="btn btn-primary" id="savePreset">保存当前预设</button>
+                <button class="btn btn-secondary" id="loadPresets">刷新预设列表</button>
+                <div class="preset-list" id="presetList"></div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="waveCanvas" width="800" height="600"></canvas>
+        </div>
+
+        <div class="status-bar">
+            按空格键暂停/继续 | 点击画布可移动声源1位置
+        </div>
+    </div>
+
+    <div class="modal" id="saveModal">
+        <div class="modal-content">
+            <h3>保存预设</h3>
+            <input type="text" id="presetName" placeholder="输入预设名称...">
+            <div id="saveError" style="color: #ff4757; margin: 10px 0; display: none; font-size: 0.9rem;"></div>
+            <div class="modal-buttons">
+                <button class="btn btn-primary" id="confirmSave">保存</button>
+                <button class="btn btn-secondary" id="cancelSave">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="legendModal">
+        <div class="modal-content" style="max-width: 400px;">
+            <h3>📚 波干涉图例说明</h3>
+            <div style="margin: 15px 0;">
+                <p><strong style="color: #00ff88;">● 波腹 (Antinode)</strong></p>
+                <p style="color: rgba(255,255,255,0.8); font-size: 0.9rem; margin: 5px 0 15px 0;">
+                    两列波同相叠加，振幅最大的位置，此处声音最响亮
+                </p>
+                <p><strong style="color: #ff4757;">● 波节 (Node)</strong></p>
+                <p style="color: rgba(255,255,255,0.8); font-size: 0.9rem; margin: 5px 0 15px 0;">
+                    两列波反相抵消，振幅为零的位置，此处静默无声
+                </p>
+                <p><strong style="color: #00d4ff;">● 构造干涉</strong></p>
+                <p style="color: rgba(255,255,255,0.8); font-size: 0.9rem; margin: 5px 0 15px 0;">
+                    波峰与波峰相遇，振幅加强
+                </p>
+                <p><strong style="color: #ff6b6b;">● 相消干涉</strong></p>
+                <p style="color: rgba(255,255,255,0.8); font-size: 0.9rem; margin: 5px 0 15px 0;">
+                    波峰与波谷相遇，振幅减弱
+                </p>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-primary" id="closeLegend">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
